@@ -1,0 +1,6 @@
+{
+    "sonarlint.connectedMode.project": {
+        "connectionId": "RatnadeepMukherjee_secure-cicd",
+        "projectKey": "id=RatnadeepMukherjee_secure-cicd"
+    }
+}
