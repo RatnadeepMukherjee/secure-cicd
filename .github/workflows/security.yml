@@ -52,7 +52,7 @@ jobs:
       - run: pip install pip-audit
       - run: pip-audit -r requirements.txt
 
-  # Upload code quality and security results to Sonar.
+  # code quality and security results to Sonar.
   sonar:
     runs-on: ubuntu-latest
     steps:
