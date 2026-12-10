@@ -1,6 +1,7 @@
+import ipaddress
 import subprocess
-from fastapi import FastAPI
 
+from fastapi import FastAPI, HTTPException
 
 app = FastAPI()
 
@@ -14,7 +15,14 @@ def health():
 def add(a: int, b: int):
     return {"result": a + b}
 
+
 @app.get("/ping")
 def ping(host: str):
-    out = subprocess.run(f"ping -c 1 {host}", shell=True, capture_output=True, text=True)
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="invalid IP address")
+    out = subprocess.run(
+        ["ping", "-c", "1", host], capture_output=True, text=True, timeout=5
+    )
     return {"output": out.stdout}
