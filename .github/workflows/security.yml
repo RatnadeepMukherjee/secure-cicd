@@ -93,7 +93,7 @@ jobs:
           echo "Application did not become healthy"
           docker logs secure-cicd
           exit 1
-      - uses: zaproxy/action-baseline@v0.14.0
+      - uses: zaproxy/action-baseline@v0.15.0
         with:
           target: "http://localhost:8000"
           allow_issue_writing: "false"
