@@ -1,0 +1,100 @@
+name: Security Checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # Run the application tests.
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+
+  # Scan Git history for accidentally committed secrets.
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Perform static application security testing with Bandit.
+  sast-bandit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install bandit
+      - run: bandit -r app -ll
+
+  # Audit Python dependencies for known vulnerabilities.
+  sca-pip-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pip-audit
+      - run: pip-audit -r requirements.txt
+
+  # Upload code quality and security results to Sonar.
+  sonar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: SonarSource/sonarqube-scan-action@v5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  # Build and scan the application container image.
+  container-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t secure-cicd:ci .
+      - uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: secure-cicd:ci
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+          ignore-unfixed: "true"
+
+  # Run the container and scan it dynamically with OWASP ZAP.
+  dast-zap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t secure-cicd:ci .
+      - run: |
+          docker run -d --name secure-cicd -p 8000:8000 secure-cicd:ci
+          for i in {1..30}; do
+            if curl -f http://localhost:8000/health; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Application did not become healthy"
+          docker logs secure-cicd
+          exit 1
+      - uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: "http://localhost:8000"
+          allow_issue_writing: "false"
+          fail_action: "false"
