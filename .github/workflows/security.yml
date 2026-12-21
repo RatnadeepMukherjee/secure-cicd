@@ -174,18 +174,18 @@ jobs:
           cosign sign --yes "$DIGEST"
 
 
-report:
-    if: always()
-    needs: [test, secrets, sast-bandit, sca-pip-audit, sonar, container-scan, dast-zap, iac-scan, fuzz-api, sbom, sign]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions: { contents: read }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { path: reports }
-      - run: python3 scripts/make_report.py
-        env:
-          NEEDS_JSON: ${{ toJSON(needs) }}
-      - uses: actions/upload-artifact@v4
-        with: { name: security-report, path: report.html }
+  report:
+      if: always()
+      needs: [test, secrets, sast-bandit, sca-pip-audit, sonar, container-scan, dast-zap, iac-scan, fuzz-api, sbom, sign]
+      runs-on: ubuntu-latest
+      timeout-minutes: 10
+      permissions: { contents: read }
+      steps:
+        - uses: actions/checkout@v4
+        - uses: actions/download-artifact@v4
+          with: { path: reports }
+        - run: python3 scripts/make_report.py
+          env:
+            NEEDS_JSON: ${{ toJSON(needs) }}
+        - uses: actions/upload-artifact@v4
+          with: { name: security-report, path: report.html }
