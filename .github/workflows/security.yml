@@ -41,6 +41,10 @@ jobs:
           python-version: "3.12"
       - run: pip install bandit
       - run: bandit -r app -ll
+      - run: bandit -r app -ll -f json -o bandit.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: bandit, path: bandit.json }
 
   # Audit Python dependencies for known vulnerabilities.
   sca-pip-audit:
@@ -52,6 +56,10 @@ jobs:
           python-version: "3.12"
       - run: pip install pip-audit
       - run: pip-audit -r requirements.txt
+      - run: pip-audit -r requirements.txt -f json -o audit.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: pip-audit, path: audit.json }
 
   # Upload code quality and security results to Sonar.
   sonar:
@@ -164,3 +172,20 @@ jobs:
           docker push "$IMAGE:$GITHUB_SHA"
           DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE:$GITHUB_SHA")
           cosign sign --yes "$DIGEST"
+
+
+  report:
+      if: always()
+      needs: [test, secrets, sast-bandit, sca-pip-audit, sonar, container-scan, dast-zap, iac-scan, fuzz-api, sbom, sign]
+      runs-on: ubuntu-latest
+      timeout-minutes: 10
+      permissions: { contents: read }
+      steps:
+        - uses: actions/checkout@v4
+        - uses: actions/download-artifact@v4
+          with: { path: reports }
+        - run: python3 scripts/report.py
+          env:
+            NEEDS_JSON: ${{ toJSON(needs) }}
+        - uses: actions/upload-artifact@v4
+          with: { name: security-report, path: report.html }
